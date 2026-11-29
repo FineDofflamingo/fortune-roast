@@ -1,0 +1,403 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fortune Machine</title>
+<link href="https://fonts.googleapis.com/css2?family=Rye&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#160f1f; --wood:#5b2a1c; --wood2:#3d1b12; --gold:#e8b44a; --glow:#ff4fa3; --paper:#f6ecd2; --ink:#2e2116; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background: radial-gradient(circle at 50% 20%, #2c1a3d, var(--bg) 70%);
+         display:flex; align-items:flex-start; justify-content:center; padding:24px 16px 80px; font-family:'Special Elite', monospace; color:var(--paper); }
+  .wrap { width:min(400px, 100%); }
+  .cab { background: linear-gradient(var(--wood), var(--wood2)); border-radius:26px 26px 10px 10px;
+         padding:18px; box-shadow: 0 0 0 4px var(--gold), 0 20px 60px #000a; }
+  .marquee { background:#000; border-radius:16px; padding:14px 8px; text-align:center; box-shadow: inset 0 0 0 3px var(--gold); }
+  .marquee h1 { margin:0; font-family:'Rye', serif; font-size:30px; color:var(--glow); text-shadow:0 0 8px var(--glow), 0 0 22px var(--glow); letter-spacing:1px; }
+  .marquee p { margin:4px 0 0; font-size:13px; color:var(--gold); }
+  .bulbs { display:flex; justify-content:space-between; padding:8px 6px 0; }
+  .bulb { width:11px; height:11px; border-radius:50%; background:#5a4a20; }
+  .bulb.on { background:#ffe27a; box-shadow:0 0 10px #ffd34a; }
+  .window { margin:16px 0; height:160px; border-radius:90px 90px 14px 14px; background: radial-gradient(circle at 50% 60%, #3a1d55, #12091c);
+            box-shadow: inset 0 0 0 3px var(--gold), inset 0 0 40px #000; display:flex; align-items:center; justify-content:center; }
+  .ball { font-size:80px; filter: drop-shadow(0 0 18px #b77cff); transition: filter .4s; }
+  .busy .ball { animation: wobble .25s infinite alternate; filter: drop-shadow(0 0 30px var(--glow)); }
+  @keyframes wobble { from { transform: rotate(-12deg) scale(1.05); } to { transform: rotate(12deg) scale(1.12); } }
+  .modes { display:flex; gap:8px; margin-bottom:12px; }
+  .modes button { flex:1; font:inherit; font-size:14px; padding:8px 4px; border-radius:10px; border:2px solid var(--gold); background:transparent; color:var(--gold); cursor:pointer; }
+  .modes button.sel { background:var(--gold); color:var(--wood2); }
+  input { width:100%; font:inherit; font-size:16px; padding:10px 12px; border-radius:10px; border:2px solid var(--gold); background:#1a0f12; color:var(--paper); margin-bottom:10px; }
+  input::placeholder { color:#a08a7a; }
+  .examples { display:flex; flex-wrap:wrap; gap:6px; margin:-2px 0 12px; }
+  .examples button { font:inherit; font-size:12px; padding:5px 9px; border-radius:20px; border:1px solid #e8b44a66; background:#0003; color:#e8cfa0; cursor:pointer; }
+  .coin { width:100%; font-family:'Rye', serif; font-size:22px; padding:14px; border-radius:50px; border:0; cursor:pointer;
+          background: radial-gradient(circle at 40% 30%, #ffe9a8, var(--gold) 60%, #a8741c); color:var(--wood2); box-shadow:0 6px 0 #7a5212; }
+  .coin:active { transform: translateY(4px); box-shadow:0 2px 0 #7a5212; }
+  .coin:disabled { filter: grayscale(.6); cursor:wait; }
+  .slot { margin:16px auto 0; width:78%; height:12px; background:#000; border-radius:6px; box-shadow: inset 0 2px 4px #000, 0 0 0 2px var(--gold); }
+  .ticket-zone { width:min(330px, 100% - 40px); margin:-6px auto 0; overflow:hidden; }
+  .ticket { background:var(--paper); color:var(--ink); padding:22px 20px 26px; text-align:center; font-size:17px; line-height:1.45;
+            transform: translateY(-110%); transition: transform 1.6s steps(14); }
+  .ticket.out { transform: translateY(0); }
+  .ticket .hdr { font-family:'Rye', serif; font-size:13px; letter-spacing:2px; border-bottom:1px dashed #0005; padding-bottom:8px; margin-bottom:12px; }
+  .ticket .q { font-size:14px; font-style:italic; opacity:.7; margin-bottom:10px; }
+  .ticket .verdict { font-family:'Rye', serif; font-size:20px; margin-bottom:6px; color:#8a1f4a; }
+  .ticket .lucky { white-space:pre-line; font-size:12px; margin-top:14px; opacity:.7; border-top:1px dashed #0005; padding-top:8px; }
+  .count { text-align:center; color:#a48fbf; font-size:13px; margin-top:16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="cab" id="cab">
+    <div class="marquee">
+      <h1>MADAME ZOLTRA</h1>
+      <p>✦ sees all · knows all · judges some ✦</p>
+      <div class="bulbs" id="bulbs"></div>
+    </div>
+    <div class="window"><div class="ball">🔮</div></div>
+    <div class="modes">
+      <button class="sel" data-mode="fortune">Fortune</button>
+      <button data-mode="roast">Roast me</button>
+      <button data-mode="advice">Advice</button>
+    </div>
+    <input id="who" placeholder="Your name (optional)" maxlength="20">
+    <input id="q" maxlength="140" autocomplete="off">
+    <div class="examples" id="examples"></div>
+    <button class="coin" id="coin">INSERT COIN</button>
+    <div class="slot"></div>
+  </div>
+  <div class="ticket-zone"><div class="ticket" id="ticket"></div></div>
+  <div class="count" id="count"></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+
+// ---------- picking without repeats: each list remembers what it said recently ----------
+const recent = new Map();
+function pick(a) {
+  const used = recent.get(a) || [];
+  const free = a.map((_, i) => i).filter(i => !used.includes(i));
+  const i = free[Math.floor(Math.random() * free.length)];
+  used.push(i); if (used.length > Math.min(a.length - 1, Math.ceil(a.length * 0.7))) used.shift();
+  recent.set(a, used);
+  return a[i];
+}
+const chance = p => Math.random() < p;
+const cap = s => s[0].toUpperCase() + s.slice(1);
+
+// ---------- understanding the question ----------
+const TOPICS = {
+  marriage: /\b(marry|married|marriage|wedding|husband|wife|propose|proposal|engaged|engagement|ring|spouse)\b/,
+  breakup:  /\b(ex|exes|break ?up|broke up|get back|back together|cheat\w*|dump\w*|over (him|her|them)|move on)\b/,
+  love:     /\b(love|crush|date|dating|boyfriend|girlfriend|bf|gf|guy|girl|boy|man|woman|him|her|he|she|kiss|relationship|partner|soulmate|like me|text me|feelings|romance|single|tinder|hinge)\b/,
+  career:   /\b(job|work|career|boss|promotion|promoted|hired|interview|business|startup|quit|coworker|office|salary|raise)\b/,
+  money:    /\b(money|rich|lottery|afford|debt|savings|invest\w*|crypto|millionaire|broke|pay)\b/,
+  school:   /\b(exam|test|school|college|university|uni|grade|grades|pass|fail|degree|study|homework|class)\b/,
+  travel:   /\b(travel|trip|move|moving|abroad|country|city|vacation|holiday|visa|fly)\b/,
+  friends:  /\b(friend|friends|bestie|bff|friendship)\b/,
+  family:   /\b(mom|mum|dad|parents?|family|sister|brother|sibling|kids?|baby|pregnant)\b/,
+  health:   /\b(health|healthy|sick|gym|fit|fitness|weight|diet|sleep|stress)\b/,
+};
+function topicOf(q) { for (const [t, re] of Object.entries(TOPICS)) if (re.test(q)) return t; return 'life'; }
+function typeOf(q) {
+  if (/^\s*when\b/.test(q)) return 'when';
+  if (/^\s*(who|whom)\b/.test(q)) return 'who';
+  if (/^\s*(will|is|are|am|does|do|did|should|shall|can|could|would|has|have)\b/.test(q)) return 'yesno';
+  return 'open';
+}
+function pron(q) {
+  if (/\b(guy|boy|man|him|he|his|boyfriend|bf|husband)\b/.test(q)) return { them: 'him', their: 'his' };
+  if (/\b(girl|woman|her|she|girlfriend|gf|wife)\b/.test(q)) return { them: 'her', their: 'her' };
+  return { them: 'them', their: 'their' };
+}
+const fill = (s, p) => cap(s.replace(/\{them\}/g, p.them).replace(/\{their\}/g, p.their));
+
+// ================= FORTUNE =================
+const OPEN = ['The crystal ball swirls…', 'I see it clearly now.', 'The candle flickers.', 'Lean closer, darling.', 'The cards have fallen.', 'Hmm. The spirits are whispering.', 'Oh, this is a good one.', 'The smoke is taking a shape…', 'I have seen this before, in an older life.'];
+const VERDICT = {
+  yes:   ['The spirits say YES.', 'Signs point to yes.', 'Without a doubt.', 'The ball glows pink. That is a yes.', 'Yes, and sooner than you think.', 'Absolutely, darling.', 'The stars nod.', 'A loud, glittering YES.'],
+  maybe: ['The mists are cloudy…', 'Not yet, but the door is open.', 'It hangs on a choice you have not made.', 'The cards are shy about this one.', 'Half yes, half wait.', 'The spirits are arguing about it.'],
+  no:    ['The spirits shake their heads.', 'Not this one, darling.', 'The ball says no, but kindly.', 'Do not count on it.', 'The candle went out. That is a no.', 'Not in this season.'],
+};
+const ELAB = {
+  marriage: {
+    yes: ['I see a ring, a nervous speech, and you saying yes before the question is finished.', 'Two names on one invitation. The flowers are a little chaotic, like your heart.', 'A long table, too many cousins, and you laughing until you cry.', 'I see a first dance where you both forget the steps and do not care.', 'A small house, a loud kitchen, and {them} stealing food off your plate for forty years.', 'Someone is already picturing your name next to theirs.', 'There is a proposal in your stars, and it is more romantic than you expect.'],
+    maybe: ['Marriage is in your stars, but the name on the ring is still smudged.', 'Not with haste. If it survives a hard winter, it survives anything.', 'Watch how you are treated when things go wrong. That is your real answer.', 'The love is real. The timing is still being written.', 'The ring exists. Whether {them} is the one holding it is up to both of you.'],
+    no: ['{their} road and yours run side by side, but they do not join.', 'The ring I see is on your hand, but {them} did not give it.', 'You are meant for a love that does not make you wonder. Hold out for that.', 'Someone better is on the way, and they arrive with flowers, not excuses.', 'This one is a lesson, not a wedding.'],
+  },
+  love: {
+    yes: ['Someone thinks about you more than they let on. Make the first move.', 'I see butterflies, late-night talks, and a smile you cannot hide.', '{their} heart is already leaning your way. It only needs a small push.', 'A spark becomes a slow, warm fire. Be brave.', 'I see you two laughing at a joke nobody else gets.', '{them}? Oh, darling. {their} eyes linger on you when you are not looking.', 'A first kiss is coming, and it will be worth every awkward moment before it.', 'Your names already sound good together. The universe noticed.'],
+    maybe: ['{their} feelings are real, but tangled. Give {them} time.', 'The heart is willing, the timing is stubborn.', 'Ask yourself first: do you want {them}, or the idea of {them}?', 'Someone has to be brave first. The spirits suggest it be you.', 'The door is half open. Knock gently.'],
+    no: ['{their} heart is pointed elsewhere. Yours deserves someone who points at you.', 'Not this chapter. But the next one has your name written in gold.', 'The spirits say: stop checking if {them} watched your story.', 'You are trying to water a plastic flower, darling.', 'Someone is coming who will not make you guess.'],
+  },
+  breakup: {
+    yes: ['Old flames can rekindle, but only if both bring new wood.', 'The past knocks again. Open the door slowly and keep one foot outside.', 'Something unfinished wants a second ending. This time, write it better.', 'Someone from your past has been thinking about you. Whether that is good news is your call.'],
+    maybe: ['The door is not locked, but remember why you closed it.', 'Your heart remembers the good. Your head remembers the rest.', 'A message may come. Decide now what you will say, before your heart decides for you.'],
+    no: ['That chapter is closed for a reason. The next one is far better.', 'Let it go. What is meant for you will not need to be begged for.', 'The spirits say: block, delete, glow up.', 'You did not lose {them}. You lost a lesson that cost too much.', 'Your future love is wondering where you are. Stop looking backwards.'],
+  },
+  career: {
+    yes: ['I see a handshake, a new title, and you pretending to be calm about it.', 'Your hard work has been noticed by the right person.', 'A door opens at work. Walk through it before you overthink it.', 'An email arrives with good news. Read it twice.', 'Someone important says your name in a room you are not in. In a good way.'],
+    maybe: ['The opportunity is real, but you must ask for it out loud.', 'Not this round, but the next one is closer than you think.', 'Polish one thing and send it. Perfection is waiting you out.'],
+    no: ['This one is not your seat. A better table is being set for you.', 'This job is too small for who you are becoming.', 'A no today clears space for a bigger yes.'],
+  },
+  money: {
+    yes: ['Gold flows your way. Slowly, like honey, but it flows.', 'An unexpected sum arrives. Do not spend it all on snacks.', 'A small investment grows quietly while you sleep.'],
+    maybe: ['Fortune favours those who make a budget. Ugh, I know.', 'Money comes, but it follows a plan, not a wish.'],
+    no: ['Not overnight. But brick by brick, you build something solid.', 'The lottery says no. Your own hands say maybe.'],
+  },
+  school: {
+    yes: ['You pass, and better than you expect.', 'I see a good grade and a very relieved face.', 'The questions you study tonight are the ones that appear.'],
+    maybe: ['It depends on the next three nights of studying. Choose wisely.', 'The answer is in your notes. Literally. Go read them.'],
+    no: ['Not as you hope, but one setback does not write your story.', 'Less scrolling, more studying, then ask again.'],
+  },
+  travel: {
+    yes: ['I see a suitcase, a new city, and you falling in love with a street corner.', 'A journey is coming that changes how you see home.', 'Someone you meet on a trip stays in your life far longer than the trip.'],
+    maybe: ['The road is open, but the ticket is not booked. Book it.', 'Soon, but not the way you planned.'],
+    no: ['Not now. Your adventure is closer to home this season.', 'Stay. Something here still needs you.'],
+  },
+  friends: {
+    yes: ['A friendship deepens. You will laugh until it hurts.', 'Someone you know becomes someone you trust.'],
+    maybe: ['Reach out first. Pride makes lonely evenings.', 'Some friends are seasons, some are forever. Time will show which.'],
+    no: ['Not everyone is meant to stay. That is not failure, it is pruning.', 'Make room. A truer friend is on the way.'],
+  },
+  family: {
+    yes: ['I see a full table, warm food, and old wounds healing.', 'Home grows warmer this year.'],
+    maybe: ['Say the thing you have been holding. It matters more than you think.', 'Family moves slowly, but it moves.'],
+    no: ['Not yet. Protect your peace first.', 'Some bridges need time before they carry weight.'],
+  },
+  health: {
+    yes: ['Your body thanks you soon. Keep going.', 'I see strength, more energy, and a mirror you smile at.'],
+    maybe: ['It depends on water, sleep, and fewer 2 a.m. snacks.', 'Small habits, big change. Start tomorrow. No, really.'],
+    no: ['Not by rushing. Rest is part of the cure.', 'Go gently. Burnout is not a personality.'],
+  },
+  life: {
+    yes: ['The universe is clearing a path for you. Walk it.', 'Yes. You already knew. You just wanted permission.', 'A small brave choice leads somewhere beautiful.', 'Everything you have been quietly working on is about to show.'],
+    maybe: ['The answer changes depending on how brave you feel this week.', 'Half of it is fate. The other half is you getting off the couch.', 'The path appears only once you take the first step.'],
+    no: ['Not this way. A better door is down the hall.', 'Let this one go. Your hands need to be free for what is coming.', 'The spirits are protecting you from this one. Trust them.'],
+  },
+};
+const OMEN = {
+  love: ['Watch for someone wearing blue.', 'Your sign comes on a Friday night.', 'A song on the radio will be your cue.', 'Look for a message that starts with "hey, random question".', 'Wear the outfit that makes you feel dangerous.', 'Say yes to the next invitation.', 'Someone will compliment your laugh. That is the one.'],
+  marriage: ['The number 7 matters in this story.', 'It begins with a dinner that goes too long.', 'Keep the first letter of their name close to your heart.'],
+  breakup: ['Delete one photo tonight. You will feel lighter.', 'Do not answer the 2 a.m. message.', 'A new face appears the moment you stop looking back.'],
+  life: ['Look for the colour green this week.', 'Pay attention to what keeps repeating.', 'A stranger will say exactly what you need to hear.', 'Your lucky day is the one you almost stay home.', 'Trust the second idea, not the first.', 'Something small and lost will be found.'],
+};
+const WHEN = ['Before the year turns.', 'When the leaves change colour twice.', 'Sooner than you feel ready for.', 'On a rainy day when you forgot your umbrella.', 'In {n} moons.', 'Right after you stop waiting for it.', 'In the spring. The spirits love a spring.', 'On a night you almost stayed in.', 'After one more heartbreak, and then it will be easy.', 'Before your next birthday.'];
+const WHO = {
+  love: ['Someone you have already met, but not really noticed.', 'A person who laughs at your worst joke.', 'Someone whose name has a letter you love.', 'A friend of a friend, at a party you almost skip. Do not skip it.', 'Someone who remembers how you take your coffee.', 'A person with kind eyes and terrible handwriting.', 'Someone who is also asking a fortune machine about you.'],
+  marriage: ['Someone who makes ordinary Tuesdays feel like holidays.', 'A person who argues with you and then brings you tea.', 'Someone patient enough to love all your versions.', 'Someone who already knows your favourite snack.'],
+  life: ['Look at who shows up when it rains. That is your answer.', 'Someone who has not entered your life yet. Soon.', 'You. It was always going to be you.'],
+};
+// mix-and-match general fortunes: thousands of combinations
+const G_WHO = ['Someone with kind eyes', 'A stranger in a coffee shop', 'The person who keeps liking your old photos', 'Someone from your past who has grown up', 'A person you met once and never forgot', 'Someone who sees you more clearly than you think', 'A quiet admirer', 'Someone who is braver than they look', 'A person who smells like rain and good decisions'];
+const G_DOES = ['is falling for you quietly', 'will confess something that changes everything', 'will ask you out', 'is about to slide into your messages', 'will hold your hand at exactly the right moment', 'has been rehearsing what to say to you', 'will make your heart race', 'will make you forget to check your phone', 'thinks you are the most interesting person in the room'];
+const G_LIFE = ['A big change arrives', 'An unexpected offer lands in your lap', 'A risk you are scared of pays off', 'Something you lost comes back to you', 'A new city calls your name', 'Your talent finally gets noticed', 'A door you thought was locked swings open', 'An adventure finds you', 'Someone offers you a chance you have been praying for', 'A dream you buried starts to grow again'];
+const G_WHEN = ['before the next full moon', 'this season', 'when you least expect it', 'on a Tuesday, of all days', 'within thirty days', 'right after you stop worrying about it', 'on a night that feels completely ordinary', 'before the year ends', 'sooner than you think'];
+const G_TAIL = ['', '', '', ' Be ready.', ' Say yes.', ' Do not let fear talk you out of it.', ' And it changes everything.', ' Wear something nice.', ' Smile, darling.'];
+const G_WHOLE = [
+  'The heart you have been protecting is ready to open again.',
+  'A slow-burn love story begins with one small conversation. Say hello.',
+  'This year you outgrow something, and it will feel like freedom.',
+  'The person you were five years ago would be so proud of you.',
+  'Kindness you gave long ago is about to come back to you.',
+  'Your next chapter starts with a "yes" you are scared to say.',
+  'You will meet someone who makes waiting feel worth it.',
+  'Someone out there is looking at the same moon and thinking of you.',
+  'A love that feels like home is walking toward you, slowly, on purpose.',
+  'You will soon laugh so hard at something that you forget what you were sad about.',
+];
+
+function fortune(q) {
+  let text;
+  if (!q) {
+    const r = Math.random();
+    text = r < .45 ? `${pick(G_WHO)} ${pick(G_DOES)} ${pick(G_WHEN)}.${pick(G_TAIL)}`
+         : r < .8 ? `${pick(G_LIFE)} ${pick(G_WHEN)}.${pick(G_TAIL)}`
+         : pick(G_WHOLE);
+    return { text: chance(.4) ? `${pick(OPEN)} ${text}` : text, omen: pick(chance(.5) ? OMEN.love : OMEN.life) };
+  }
+  const t = topicOf(q), p = pron(q), type = typeOf(q), set = ELAB[t] || ELAB.life;
+  const omen = pick(OMEN[t] || OMEN.life);
+  const open = chance(.4) ? pick(OPEN) + ' ' : '';
+  if (type === 'yesno') {
+    const r = Math.random(), v = r < .45 ? 'yes' : r < .75 ? 'maybe' : 'no';
+    return { verdict: pick(VERDICT[v]), text: open + fill(pick(set[v]), p), omen };
+  }
+  if (type === 'when') return { verdict: pick(WHEN).replace('{n}', 2 + Math.floor(Math.random() * 10)), text: open + fill(pick(set.yes), p), omen };
+  if (type === 'who') return { text: open + pick(WHO[t] || WHO.life), omen };
+  return { text: open + fill(pick([...set.yes, ...set.maybe]), p), omen };
+}
+
+// ================= ROAST (brutal) =================
+const R_OPEN = ['Oh, sweetie.', 'Wow. Okay.', 'The crystal ball just cracked.', 'I asked the spirits. They left the chat.', 'Brace yourself.', 'No refunds after this.', 'I have watched humans for 300 years. You are my least favourite.', 'Sit down for this one.', 'Even I feel bad. Not bad enough to stop.', 'Deep breath, darling.', 'The ball turned black when you walked up.'];
+const R_END = ['And that is me being nice.', 'The spirits want their coin back.', 'Seek help. Professional help.', 'Even your horoscope has given up on you.', 'I would say good luck, but luck has read your file.', 'Your guardian angel has requested a transfer.', 'This ticket is the most attention you have had all week.', 'Frame this. It is the most honest thing anyone has told you.', 'Insert another coin if you can still afford one.', 'I need a moment to recover from looking at you.'];
+const ROASTS = {
+  love: ['Your love life is a horror movie where you are the only one who does not see it coming.', 'You fall in love with anyone who replies in under ten minutes.', 'Your type is "will ruin me", and you never miss.', 'You have rehearsed conversations with your crush that will never, ever happen.', 'The only thing that has ever chased you is a deadline.', 'Your dating history reads like a list of warnings.', 'You get butterflies from people who would not cross the street for you.', 'You have been "talking" to someone for 8 months. That is called a pen pal.', 'Your rizz has been declared legally dead.', 'Cupid saw your profile and switched to decaf.'],
+  breakup: ['You check your ex\'s profile "by accident" like it is your job.', 'Your ex is not the one that got away. They are the one that ran. Fast.', 'You call it "closure". The rest of us call it relapse number four.', 'Your ex has moved on, upgraded, and adopted a dog. You have a playlist.', 'You are not over them. You are just tired.', 'You still have their hoodie. And their password. Seek help.'],
+  career: ['Your work ethic is "camera off, mic muted, soul elsewhere."', 'You have been "about to update your CV" since the Stone Age.', 'You answer emails with the urgency of a dying snail.', 'Your boss calls you "a work in progress". There is no progress.', 'Your biggest achievement at work is looking busy when someone walks by.', 'You have three jobs on your CV that were really just vibes.', 'Your LinkedIn says "visionary". Your manager says "where is the report".'],
+  money: ['Your bank account has trust issues because of you.', 'You budget like the money comes back every time you close the app.', 'You say "I\'m broke" while holding an eight-dollar coffee.', 'Your financial plan is "hopefully".', 'Your card gets declined so often the cashier knows your name.', 'Your savings account is a decorative item.'],
+  school: ['You open the textbook, read one line, and reward yourself with a three-hour nap.', 'Your study plan is 90% colour-coding and 10% crying.', 'You treat deadlines like suggestions from a stranger.', 'Your brain has more open tabs than your browser, and none of them are loading.', 'You studied for the wrong exam and still blamed the teacher.', 'You "did the reading" the way politicians "read the bill".'],
+  looks: ['You take 60 selfies to post one that looks "effortless". It does not.', 'Your mirror has asked for a day off.', 'Your hair has its own weather forecast, and it is a storm.', 'Your face has a great personality.', 'Your front camera is on witness protection.', 'You look like the "before" picture and somehow nobody has an "after".'],
+  style: ['Your outfit is giving "got dressed during an earthquake".', 'You own 30 shirts and rotate the same 3 like a cartoon character.', 'Your fashion sense is "whatever was on the chair".', 'Your shoes have seen things. Terrible things.', 'Your outfit looks like it lost a bet.'],
+  phone: ['Your screen time report is a cry for help that you swipe away.', 'You check your phone, put it down, and check it again four seconds later.', 'Your camera roll is 3,000 screenshots you will never read.', 'Your thumbs get more exercise than the rest of you combined.', 'Your phone has seen you at 3 a.m. and it is worried.'],
+  sleep: ['Your sleep schedule is not a schedule. It is a rumour.', 'You say "one more episode" like it is a promise you have ever kept.', 'You go to bed at 11 and fall asleep at 4 researching deep-sea fish.', 'Your eye bags have eye bags.', 'You treat sleep like a free trial you keep cancelling.'],
+  cooking: ['Your smoke alarm is your kitchen timer.', 'You can burn water. The spirits have witnessed it.', 'Your signature dish is "takeaway, but on a plate".', 'Gordon Ramsay would not yell at you. He would just walk away, quietly.', 'Your food has been reported as a crime scene.', 'You season food like salt costs your rent.'],
+  gym: ['Your gym membership is basically a charity donation.', 'You go to the gym for the mirror selfie and leave.', 'Your rest days have rest days.', 'You have been "bulking" for four years. It is just snacks.', 'The treadmill sees you coming and sighs.'],
+  code: ['Your code works and you do not know why. It breaks and you also do not know why.', 'You have 40 TODO comments and zero plans.', 'You fixed one bug and created three, and called it a "feature".', 'Your commit messages are just "fix", "fix2", and "pls work".', 'Stack Overflow knows your name and is not happy about it.', 'Your code is so bad the AI asked to be unplugged.'],
+  gaming: ['You say "one more game" with the confidence of a liar.', 'You rage at the game like it insulted your entire family.', 'Your gaming chair has more hours than your job.', 'You are hardstuck at the bottom and you blame your teammates every time.', 'The only thing you have ever carried is a grudge.'],
+  music: ['Your playlist is 80% songs you skip.', 'You sing loudly and wrongly, with the confidence of a pop star.', 'Your music taste sounds like a breakup in a supermarket.', 'You think liking one obscure band makes you a personality.'],
+  friends: ['You are the friend who says "on my way" while still in bed.', 'Your group chat made a second group chat without you.', 'Your friends love you. They just love you more when you are not there.', 'You are everyone\'s "plus one" and nobody\'s first choice.'],
+  driving: ['You drive like the road owes you money.', 'Your parking is modern art, and the critics hate it.', 'Your indicator is a mystery to everyone, including you.', 'Other drivers see you and start praying.'],
+  general: [
+    'You have the energy of a phone at 3%: technically on, mostly a warning.',
+    'You say "I\'ll start Monday" like you have ever started anything on a Monday.',
+    'You have Googled how to do something you have done 30 times.',
+    'You are the reason "Are you still watching?" exists.',
+    'Your to-do list has a to-do list, and both are overdue.',
+    'You are not a main character. You are a side quest that people skip.',
+    'You have the confidence of a genius and the results of a goldfish.',
+    'If overthinking burned calories, you would be invisible.',
+    'Your life is a group project and you are the one who did nothing.',
+    'You are proof that "it is the thought that counts" is a lie.',
+    'You peaked in a dream once.',
+    'You give "trying your best" a bad name.',
+  ],
+};
+const ROAST_TOPICS = {
+  love: /\b(love life|love|dating|crush|single|boyfriend|girlfriend|relationship|rizz|flirt\w*|tinder|hinge|romance|dates?)\b/,
+  breakup: /\b(ex|exes|breakup|break up)\b/,
+  career: /\b(job|work|career|boss|office|meetings?)\b/,
+  money: /\b(money|bank|spending|budget|shopping|broke)\b/,
+  school: /\b(school|study|studying|exams?|grades|college|uni|university|homework)\b/,
+  looks: /\b(face|looks|hair|selfies?|appearance|beard|smile)\b/,
+  style: /\b(outfits?|clothes|style|fashion|shoes)\b/,
+  phone: /\b(phone|screen time|instagram|tiktok|social media|scrolling)\b/,
+  sleep: /\b(sleep|sleeping|bedtime|naps?|insomnia)\b/,
+  cooking: /\b(cook\w*|kitchen|food|recipes?)\b/,
+  gym: /\b(gym|workouts?|fitness|muscles?|running)\b/,
+  code: /\b(code|coding|programming|bugs?|developer|javascript|python)\b/,
+  gaming: /\b(gam\w+|video games?|playstation|xbox|fortnite|minecraft)\b/,
+  music: /\b(music|playlists?|songs?|singing|spotify)\b/,
+  friends: /\b(friends?|group chat)\b/,
+  driving: /\b(driv\w+|car|parking)\b/,
+};
+const ROAST_ANY = [
+  'Your {x}? Even the crystal ball asked for a refund.',
+  'I looked into your {x} and the spirits started laughing. They have not stopped.',
+  'Madame Zoltra has seen wars and plagues. Your {x} is worse.',
+  'Your {x} is the reason the spirits need therapy.',
+  'Bold of you to ask me to roast your {x}. It already roasts itself daily.',
+  'Your {x} is so tragic it has its own sad violin.',
+  'Scientists have studied your {x}. They are still crying.',
+  'Your {x} is like a participation trophy: technically exists, nobody is impressed.',
+  'I would roast your {x}, but life already did it better.',
+  'Your {x} came to me in a nightmare once.',
+];
+function roast(q) {
+  let burn;
+  if (!q) burn = pick(ROASTS.general);
+  else {
+    const hit = Object.entries(ROAST_TOPICS).find(([, re]) => re.test(q));
+    if (hit) burn = pick(ROASTS[hit[0]]);
+    else {
+      const x = q.replace(/^(please\s+)?roast\s+(me\s+)?((about|on|for)\s+)?/, '').replace(/^(my|the)\s+/, '').replace(/[?.!]+$/, '').trim();
+      burn = x ? pick(ROAST_ANY).replace('{x}', x) : pick(ROASTS.general);
+    }
+  }
+  // stack the pain: opener + burn + sometimes a bonus general burn + closer
+  let text = (chance(.6) ? pick(R_OPEN) + ' ' : '') + burn;
+  if (chance(.35)) text += ' Also, ' + pick(ROASTS.general).replace(/^./, c => c.toLowerCase());
+  if (chance(.6)) text += ' ' + pick(R_END);
+  return { text };
+}
+
+// ================= ADVICE =================
+const ADVICE = {
+  love: ['Say how you feel. The worst answer is still an answer.', 'Watch actions, not words. Showing up is the whole thing.', 'Do not shrink yourself to fit into someone\'s life.', 'If you have asked "do they like me?" five times, ask them once instead.', 'Text first. Confidence is attractive; waiting forever is not.', 'Someone who wants you will make it obvious. Do not settle for confusing.'],
+  marriage: ['Marry someone who is kind when they are tired. That is the real test.', 'Talk about money, kids, and where you will live before the ring, not after.', 'Do not rush it. A good love will still be there next year.', 'Meet their family. It tells you everything.'],
+  breakup: ['Delete the photos from your phone, not your heart. Healing takes its own time.', 'Do not text them at 2 a.m. Text a friend instead.', 'You do not need closure from them. You can give it to yourself.', 'Mute, do not stalk. Your peace is worth more than their stories.'],
+  career: ['Ask for the raise. The worst they can say is no.', 'Your job is what you do, not who you are.', 'Learn one new skill this month. Future you will thank you.', 'Apply even if you only match half the list. Others do.'],
+  money: ['Save a little every month, even if it is tiny. Tiny grows.', 'Wait 48 hours before buying anything you do not need.', 'Know where your money goes. Just look. It is scary but it helps.'],
+  school: ['Study for 25 minutes, rest for 5. Repeat. It works.', 'Sleep is part of studying. Do not skip it.', 'Teach it to a friend. If you can explain it, you know it.'],
+  life: ['Drink water. No, the coffee does not count.', 'Finish the thing before starting the next thing.', 'Go outside for 10 minutes. The sky misses you.', 'Text them back. It has been three days.', 'Take the nap. Madame Zoltra has spoken.', 'Do the scary thing while you are still a little scared. That is what brave means.', 'Stop waiting for the perfect moment. This is it.', 'Be the person you needed when you were younger.'],
+};
+function advice(q) { return { text: pick(q ? (ADVICE[topicOf(q)] || ADVICE.life) : ADVICE.life), omen: pick(OMEN.life) }; }
+
+// ================= UI =================
+const MODES = {
+  fortune: { fn: fortune, hdr: '✦ YOUR FORTUNE ✦', ph: 'Ask a question (or leave empty)', ex: ['Will I marry him?', 'Does my crush like me?', 'When will I find love?', 'Who is my soulmate?', 'Will I get the job?', 'Should I text my ex?'] },
+  roast:   { fn: roast,   hdr: '✦ A ROAST ✦',      ph: 'Roast me about… (e.g. my love life)', ex: ['my love life', 'my sleep schedule', 'my cooking', 'my ex', 'my outfit', 'my whole life'] },
+  advice:  { fn: advice,  hdr: '✦ WISDOM ✦',       ph: 'What do you need advice on?', ex: ['How do I get over my ex?', 'How do I tell him I like him?', 'Should I quit my job?'] },
+};
+let mode = 'fortune';
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.modes button').forEach(x => x.classList.toggle('sel', x.dataset.mode === m));
+  $('q').placeholder = MODES[m].ph; $('q').value = '';
+  $('examples').innerHTML = '';
+  for (const e of MODES[m].ex) {
+    const b = document.createElement('button'); b.textContent = e;
+    b.onclick = () => { $('q').value = e; $('q').focus(); };
+    $('examples').append(b);
+  }
+}
+document.querySelectorAll('.modes button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+setMode('fortune');
+
+const bulbs = Array.from({ length: 12 }, () => { const d = document.createElement('div'); d.className = 'bulb'; $('bulbs').append(d); return d; });
+let step = 0, fast = false;
+setInterval(() => { step++; bulbs.forEach((b, i) => b.classList.toggle('on', fast ? Math.random() > .4 : (i + step) % 3 === 0)); }, 160);
+
+let actx;
+function beep(freq, dur, type = 'square', vol = .05, delay = 0) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + delay;
+    o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur);
+  } catch (e) {}
+}
+
+let count = 0;
+try { count = +localStorage.getItem('zoltra-count') || 0; } catch (e) {}
+const showCount = () => $('count').textContent = count ? `Madame Zoltra has read your fate ${count} time${count > 1 ? 's' : ''}.` : '';
+showCount();
+
+function el(cls, text) { const d = document.createElement('div'); d.className = cls; d.textContent = text; return d; }
+
+function play() {
+  const btn = $('coin'), t = $('ticket');
+  if (btn.disabled) return;
+  const name = $('who').value.trim(), raw = $('q').value.trim(), q = raw.toLowerCase();
+
+  btn.disabled = true; fast = true; $('cab').classList.add('busy'); t.classList.remove('out');
+  beep(880, .08); beep(1320, .12, 'square', .05, .08);
+  for (let i = 0; i < 14; i++) beep(200 + Math.random() * 500, .08, 'triangle', .03, .3 + i * .1);
+
+  setTimeout(() => {
+    $('cab').classList.remove('busy'); fast = false;
+    const ans = MODES[mode].fn(q);
+    const lucky = Array.from({ length: 3 }, () => 1 + Math.floor(Math.random() * 99)).join(' · ');
+    t.replaceChildren(el('hdr', MODES[mode].hdr));
+    if (raw) t.append(el('q', `“${raw}”`));
+    if (ans.verdict) t.append(el('verdict', ans.verdict));
+    // "Gaga, you…" but keep "Gaga, I see…" capitalised
+    const body = name && /^[A-Z][a-z]/.test(ans.text) ? ans.text[0].toLowerCase() + ans.text.slice(1) : ans.text;
+    t.append(el('', (name ? name + ', ' : '') + body));
+    t.append(el('lucky', mode === 'roast' ? `Damage rating ${7 + Math.floor(Math.random() * 4)}/10` : `Lucky numbers ${lucky}` + (ans.omen ? `\n${ans.omen}` : '')));
+    requestAnimationFrame(() => t.classList.add('out'));
+    for (let i = 0; i < 14; i++) beep(90, .05, 'sawtooth', .02, i * .115);
+    count++; try { localStorage.setItem('zoltra-count', count); } catch (e) {}
+    showCount();
+    setTimeout(() => { btn.disabled = false; btn.textContent = 'ANOTHER COIN'; }, 1700);
+  }, 1800);
+}
+$('coin').onclick = play;
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') play(); });
+</script>
+</body>
+</html>
+
+</body></html>
